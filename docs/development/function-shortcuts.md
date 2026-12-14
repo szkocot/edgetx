@@ -1,8 +1,7 @@
-# Switch shortcuts (RC1 prototype)
+# Switch shortcuts
 
-This feature is based on `v3.0.0-rc1` (commit
-`d6bffc89e7f06b006e324425fa147aa82889d214`). It adds the **Shortcut**
-function on color LCD radios. Existing SYS, MDL and TELE shortcuts are unchanged.
+The **Shortcut** function opens menu pages and standalone Lua tools on color LCD
+radios. Existing SYS, MDL and TELE shortcuts are unchanged.
 
 ## Configuration
 
@@ -10,10 +9,15 @@ function on color LCD radios. Existing SYS, MDL and TELE shortcuts are unchanged
 2. Select a physical, customizable or logical switch and choose **Shortcut**.
 3. Select a menu destination or an **Apps** entry and enable the function.
 
-For the V12's SW1–SW6, choose **Toggle** in the customizable-switch configuration
-if the shortcut should activate on every press. **2POS** retains a latched state:
-one press activates, the next deactivates. Grouping and startup positions retain
-their existing meaning. Nothing is assigned automatically.
+For independent push buttons such as SW1–SW6 on the V12, set **Group** to
+**None** first, then select **Toggle** in the active model's customizable
+switch settings. Select **SW1↓** to trigger on press. **SW1↑** triggers on
+release. Model settings override radio settings unless the type is Global.
+
+With grouped **2POS** switches, selecting SW2 can turn SW1 off and trigger
+**SW1↑**. Pressing an already selected member of an always-on group does
+not produce a new activation. Changing switch settings affects other uses
+of the same switches, including mixes.
 
 Radio Settings / Global Functions offers the same action, with the existing
 restriction that customizable switches and logical switches are model-only
@@ -33,7 +37,7 @@ Model / Telemetry opens telemetry configuration.
 - Held triggers do not repeat. Standard logical switches can provide timing or
   more complex conditions.
 - Triggers are sampled by the UI task, like Set Main Screen. Very short pulses
-  can be missed while the UI is busy; this prototype does not add a mixer-side
+  can be missed while the UI is busy; shortcuts do not add a mixer-side
   event queue.
 - Global Functions are evaluated before model functions, then in slot order.
   Once an action opens a menu/tool, further actions in that pass are blocked by
@@ -76,17 +80,15 @@ inside labels survive a round trip. Malformed shortcut parameters disable the
 assignment. Generated tables and existing function IDs are preserved apart from
 the debug-only final Test function moving after the new entry.
 
-Existing RC1 models/settings load normally. Use the matching modified Companion
+Existing models/settings retain their function assignments. Use the matching modified Companion
 for editing these assignments. Older firmware and Companion versions do not
 understand `SHORTCUT`; preserve a backup of settings/models before using the
-prototype or rolling back.
+feature or rolling back.
 
 ## Hardware validation checklist
 
-Hardware testing has not been performed by the developer of this patch.
-
 - Back up the SD card's radio settings and models; confirm the firmware target is
-  the V12 and the startup version identifies this prototype.
+  your radio and the startup version identifies the expected build.
 - Verify calibration, model selection, switches, mixer/channel output and RF
   operation remain correct on a bench setup.
 - Confirm existing SYS/MDL/TELE short and long presses.
@@ -106,14 +108,3 @@ Hardware testing has not been performed by the developer of this patch.
 - Check the existing Set Main Screen function against the GPSQR widget screen.
 - Observe mixer/RF behavior while opening and closing tools, including models
   using Lua mixer/function scripts.
-
-## Build
-
-Use the EdgeTX development container with RC1's pinned submodules. Configure a
-release build with `PCB=V12`, `NATIVE_BUILD=OFF`, `EdgeTX_SUPERBUILD=OFF`, and
-`cmake/toolchain/arm-none-eabi.cmake`, then build target `firmware`. The V12 target
-produces `firmware.uf2`. This prototype enables `TEST_BUILD_WARNING` and identifies
-itself as `v3.0.0-rc1-shortcuts` via `EDGETX_VERSION_TAG`.
-
-Native radio tests use target `gtests-radio`; the SDL simulator uses `simu`.
-Companion tests use `gtests-companion`, and the application uses `companion`.

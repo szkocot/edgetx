@@ -191,6 +191,76 @@ TEST_F(FunctionShortcutsTest, RejectsConfigurationActionsAndUnknownPages)
 }
 
 #if defined(LUA)
+#if defined(FUNCTION_SWITCHES)
+TEST_F(FunctionShortcutsTest, CustomSwitchToolDirections)
+{
+  int switches[3], count = 0;
+  switchInit();
+  for (int i = 0; i < switchGetMaxSwitches() && count < 3; ++i) {
+    if (!switchIsCustomSwitch(i)) continue;
+    switches[count++] = i;
+    g_model.cfsSetType(i, SWITCH_TOGGLE);
+    g_model.cfsSetGroup(i, 0);
+    simuSetSwitch(i, -1);
+  }
+  if (count < 3) GTEST_SKIP();
+  setFSStartupPosition();
+  evalFunctionSwitches();
+  loadLuaTools();
+  auto fixture = getLuaTool(getLuaToolId("Shortcut Test"));
+  ASSERT_NE(nullptr, fixture);
+  auto path = fixture->path;
+  extern std::vector<ToolEntry> luaTools;
+  auto saved = std::move(luaTools);
+  static int launched;
+  luaTools = {{"Alpha", path, [](const std::string&) { launched = 0; }},
+              {"Beta", path, [](const std::string&) { launched = 1; }},
+              {"Gamma", path, [](const std::string&) { launched = 2; }}};
+  auto pages = QuickMenu::menuPageNames(true);
+  for (int i = 0; i < 3; ++i) {
+    auto& fn = g_model.customFn[i];
+    fn = g_model.customFn[0];
+    fn.swtch = SWSRC_FIRST_SWITCH + switches[i] * 3 + 2;
+    fn.all.val = QM_APP;
+    auto& label = luaTools[2 - i].label;
+    EXPECT_NE(std::string::npos, pages.at(QM_APP + 2 - i).find(label));
+    setFunctionToolName(&fn, label);
+  }
+  auto poll = [] {
+    evalFunctionSwitches();
+    evalUIFunctions(g_model.customFn, modelFunctionsContext);
+  };
+  poll();
+  for (int i : {0, 1, 2, 2, 0, 1}) {
+    launched = -1;
+    simuSetSwitch(switches[i], 1);
+    poll();
+    EXPECT_EQ(2 - i, launched);
+    launched = -1;
+    poll();
+    simuSetSwitch(switches[i], -1);
+    poll();
+    EXPECT_EQ(-1, launched);
+  }
+  // Grouped 2POS switches activate the previous member's up condition.
+  for (int i = 0; i < 3; ++i) {
+    g_model.cfsSetType(switches[i], SWITCH_2POS);
+    g_model.cfsSetGroup(switches[i], 1);
+    g_model.customFn[i].swtch = SWSRC_FIRST_SWITCH + switches[i] * 3;
+  }
+  g_model.cfsSetGroupAlwaysOn(1, true);
+  g_model.cfsSetState(switches[0], true);
+  poll();
+  launched = -1;
+  simuSetSwitch(switches[1], 1);
+  poll();
+  EXPECT_EQ(2, launched);
+  simuSetSwitch(switches[1], -1);
+  poll();
+  luaTools = std::move(saved);
+}
+#endif
+
 TEST_F(FunctionShortcutsTest, MissingToolDoesNotRetryWhileHeld)
 {
   g_model.customFn[0].all.val = QM_APP;
